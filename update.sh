@@ -44,11 +44,15 @@ for arg in "$@"; do
 done
 
 # 防止同一時間跑兩份(例如上一次 cron 還沒跑完,下一次又開始)
+# 鎖檔放在專案資料夾內(不放 /tmp,避免不同使用者執行時因檔案擁有者不同而 Permission denied)
 if command -v flock >/dev/null 2>&1; then
-  exec 9>"${TMPDIR:-/tmp}/arcfra-wiki-update.lock"
-  if ! flock -n 9; then
-    log "已有另一個 update.sh 正在執行,本次略過"
-    exit 0
+  if { exec 9>>".update.lock"; } 2>/dev/null; then
+    if ! flock -n 9; then
+      log "已有另一個 update.sh 正在執行,本次略過"
+      exit 0
+    fi
+  else
+    log "警告: 無法建立鎖檔 .update.lock(專案資料夾權限?),略過鎖定繼續執行"
   fi
 fi
 
